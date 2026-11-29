@@ -47,8 +47,8 @@ export function SetupIncomplete() {
       </div>
       <h2 className="text-xl font-semibold text-fg">Database setup isn’t finished</h2>
       <p className="mt-2 text-sm text-muted">
-        You’re signed in, but no profile was found for your account. Open Supabase → SQL Editor, run <code className="text-fg">supabase/schema.sql</code>{' '}
-        from the project, then press “Check again”.
+        You’re signed in, but no profile was found for your account. The database migration (<code className="text-fg">supabase/migrations</code>) probably hasn’t been
+        applied yet — check the Supabase GitHub integration, then press “Check again”.
       </p>
       {profileError && <p className="mt-3 rounded-lg border border-line-strong bg-raised px-3 py-2 text-xs text-muted">{profileError}</p>}
       <div className="mt-6 flex gap-2">

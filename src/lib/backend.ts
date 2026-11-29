@@ -20,7 +20,7 @@ export function friendlyError(e: unknown): string {
     return 'You do not have permission to make this change.'
   if (err.code === '23505') return 'That value already exists (for example, a referral code used by another ambassador).'
   if (err.code === '42P01' || /does not exist/i.test(err.message))
-    return 'The database tables are missing — run supabase/schema.sql in the Supabase SQL editor.'
+    return 'The database tables are missing — the migration in supabase/migrations has not been applied yet.'
   if (/failed to fetch/i.test(err.message)) return 'Network error — check your connection.'
   return err.message
 }

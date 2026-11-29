@@ -1,0 +1,6 @@
+# Supabase CLI / GitHub integration config.
+# Migrations in ./migrations are applied to production by the GitHub integration
+# on every push to `main` (Project Settings → Integrations → "Deploy to production").
+# No [remotes.*] section on purpose: production Auth/API settings are managed in the
+# Supabase dashboard and are NOT overwritten from this file.
+project_id = "medflicks-tracker"

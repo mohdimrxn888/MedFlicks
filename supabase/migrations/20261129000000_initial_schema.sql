@@ -1,8 +1,8 @@
 -- ============================================================================
--- MedFlicks Tracker — database schema
--- Run this whole file once in Supabase → SQL Editor → New query → Run.
--- It is safe to re-run: tables are created only if missing and policies are
--- dropped and recreated.
+-- MedFlicks Tracker — initial database schema
+-- Applied automatically by the Supabase GitHub integration on push to main.
+-- Also safe to paste into the SQL Editor and re-run: tables are created only
+-- if missing and policies are dropped and recreated.
 --
 -- Access model
 --   admin   : the business developer — can add, edit and delete everything

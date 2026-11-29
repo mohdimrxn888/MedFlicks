@@ -25,7 +25,7 @@ Vite + React + TypeScript + Tailwind CSS v4, Supabase (Auth + Postgres), deploye
 ## Setup
 
 1. **Create a Supabase project** at [supabase.com](https://supabase.com) (region: Mumbai is closest for India).
-2. **Create the tables:** Supabase → *SQL Editor* → New query → paste all of [`supabase/schema.sql`](supabase/schema.sql) → *Run*.
+2. **Create the tables:** the schema lives in [`supabase/migrations/`](supabase/migrations). With the Supabase GitHub integration connected and *Deploy to production* enabled (Project Settings → Integrations), every push to `main` applies new migrations automatically. Without the integration, paste the migration file into Supabase → *SQL Editor* → *Run* (it is safe to re-run).
 3. **Keys:** Supabase → *Project Settings* → *API* → copy the Project URL and the `anon` (publishable) key into `.env.local`:
    ```
    VITE_SUPABASE_URL=https://xxxx.supabase.co
