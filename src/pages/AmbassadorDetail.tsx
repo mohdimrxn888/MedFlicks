@@ -1,6 +1,7 @@
-import { ArrowLeft, CalendarCheck, ExternalLink, IndianRupee, MessageSquareText, Pencil, Plus, Workflow } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, ExternalLink, Film, IndianRupee, MessageSquareText, Pencil, Plus, Workflow } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ContactLinks } from '../components/Contact'
+import { CountryLabel } from '../components/Flag'
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Spinner, Stars, Stat, cx } from '../components/ui'
 import { useAuth } from '../context/auth'
 import { useData } from '../context/data'
@@ -8,8 +9,8 @@ import { useToast } from '../context/toast'
 import { dayOf, daysSince, fmtDate, relDays, todayIso } from '../lib/dates'
 import { friendlyError } from '../lib/backend'
 import { initials, inr, instaLink, num, safeUrl } from '../lib/format'
-import { perAmbassador } from '../lib/metrics'
-import { ACTIVITY_KIND, AMBASSADOR_STATUS, ENGAGEMENT, FEEDBACK_CATEGORY, FEEDBACK_SOURCE, optLabel, optTone } from '../lib/options'
+import { perAmbassador, perMemberReels } from '../lib/metrics'
+import { ACTIVITY_KIND, AMBASSADOR_STATUS, ENGAGEMENT, FEEDBACK_CATEGORY, FEEDBACK_SOURCE, isInfluencer, MEMBER_KIND, optLabel, optTone } from '../lib/options'
 import { useAmbassadorForms } from './useAmbassadorForms'
 
 export function AmbassadorDetail() {
@@ -27,11 +28,11 @@ export function AmbassadorDetail() {
       <Card>
         <EmptyState
           icon={Workflow}
-          title="Ambassador not found"
+          title="Not found"
           text="They may have been deleted."
           action={
             <Link to="/ambassadors" className="text-sm text-brand-hi hover:underline">
-              Back to ambassadors
+              Back to the roster
             </Link>
           }
         />
@@ -42,6 +43,9 @@ export function AmbassadorDetail() {
   const works = db.ambassador_activities.filter((x) => x.ambassador_id === a.id).sort((x, y) => (x.activity_date < y.activity_date ? 1 : -1))
   const sales = db.ambassador_sales.filter((x) => x.ambassador_id === a.id).sort((x, y) => (x.sale_date < y.sale_date ? 1 : -1))
   const feedback = db.feedback.filter((x) => x.ambassador_id === a.id).sort((x, y) => (x.received_on < y.received_on ? 1 : -1))
+  const reels = db.reels.filter((x) => x.member_id === a.id).sort((x, y) => (x.posted_on < y.posted_on ? 1 : -1))
+  const reelStats = perMemberReels(db)(a.id)
+  const showReels = isInfluencer(a.kind) || reels.length > 0
   const since = daysSince(a.last_contacted_on)
   const stale = (a.status === 'active' || a.status === 'onboarding') && (since == null || since >= 14)
   const ig = instaLink(a.instagram)
@@ -58,7 +62,7 @@ export function AmbassadorDetail() {
   return (
     <>
       <Link to="/ambassadors" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> All ambassadors
+        <ArrowLeft className="size-4" /> Back to the roster
       </Link>
 
       <Card className="mb-5">
@@ -68,11 +72,14 @@ export function AmbassadorDetail() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-semibold text-fg">{a.full_name}</h1>
+                <Badge tone={optTone(MEMBER_KIND, a.kind)}>{optLabel(MEMBER_KIND, a.kind)}</Badge>
                 <Badge tone={optTone(AMBASSADOR_STATUS, a.status)}>{optLabel(AMBASSADOR_STATUS, a.status)}</Badge>
+                {a.user_id && <Badge tone="info">Has an account</Badge>}
               </div>
               <div className="mt-1 text-sm text-fg">{a.college_name}</div>
-              <div className="text-sm text-muted">
-                {[a.course, a.year_of_study, [a.college_city, a.college_state].filter(Boolean).join(', '), a.university].filter(Boolean).join(' · ')}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+                <CountryLabel code={a.country} className="text-fg" />
+                <span>{[a.course, a.year_of_study, [a.college_city, a.college_state].filter(Boolean).join(', '), a.university].filter(Boolean).join(' · ')}</span>
               </div>
               <div className="mt-3">
                 <ContactLinks name={a.full_name} phone={a.phone} email={a.email} instagram={a.instagram} />
@@ -118,12 +125,12 @@ export function AmbassadorDetail() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Works done" value={num(stats.works)} hint={stats.lastWork ? `last ${relDays(stats.lastWork)}` : 'none yet'} />
-        <Stat label="Students reached" value={num(stats.reach)} />
+        {showReels ? <Stat label="Reels" value={num(reelStats.reels)} hint={reelStats.views ? `${num(reelStats.views)} views` : 'no views logged'} /> : <Stat label="Students reached" value={num(stats.reach)} />}
         <Stat label="Sales" value={num(stats.sales)} hint={`${stats.units} units`} />
         <Stat label="Revenue attributed" value={inr(stats.revenue)} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader
             title="Works done so far"
@@ -200,9 +207,49 @@ export function AmbassadorDetail() {
             )}
           </Card>
 
+          {showReels && (
+            <Card>
+              <CardHeader
+                title="Reels"
+                subtitle={`${reels.length} posted${reelStats.last ? ` · last ${relDays(reelStats.last)}` : ''}`}
+                right={canEdit && <Button size="sm" icon={Plus} onClick={() => forms.openReel(undefined, { memberId: a.id })}>Add reel</Button>}
+              />
+              {reels.length ? (
+                <ul className="divide-y divide-line">
+                  {reels.map((r) => {
+                    const url = safeUrl(r.url)
+                    return (
+                      <li key={r.id} className="flex items-center gap-3 px-5 py-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm text-fg">{r.title}</div>
+                          <div className="text-xs text-faint">
+                            {fmtDate(r.posted_on)}
+                            {r.views != null && ` · ${num(r.views)} views`}
+                          </div>
+                        </div>
+                        {url && (
+                          <a href={url} target="_blank" rel="noopener noreferrer" className="rounded-md p-1.5 text-faint hover:bg-raised hover:text-fg" aria-label="Open reel">
+                            <ExternalLink className="size-3.5" />
+                          </a>
+                        )}
+                        {canEdit && (
+                          <button onClick={() => forms.openReel(r)} className="cursor-pointer rounded-md p-1.5 text-faint hover:bg-raised hover:text-fg" aria-label="Edit reel">
+                            <Pencil className="size-3.5" />
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <EmptyState icon={Film} title="No reels yet" />
+              )}
+            </Card>
+          )}
+
           <Card>
             <CardHeader
-              title="Feedback via this ambassador"
+              title="Feedback via this person"
               right={canEdit && <Button size="sm" icon={Plus} onClick={() => forms.openFeedback(undefined, a.id)}>Add</Button>}
             />
             {feedback.length ? (

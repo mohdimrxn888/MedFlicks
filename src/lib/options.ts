@@ -25,15 +25,38 @@ export const AMBASSADOR_STATUS: Opt[] = [
   { value: 'dropped', label: 'Dropped', tone: 'bad' },
 ]
 
-export const YEAR_OF_STUDY: Opt[] = [
-  { value: '1st Year', label: '1st Year' },
-  { value: '2nd Year', label: '2nd Year' },
-  { value: '3rd Year (Part 1)', label: '3rd Year (Part 1)' },
-  { value: 'Final Year (Part 2)', label: 'Final Year (Part 2)' },
-  { value: 'Intern', label: 'Intern' },
-  { value: 'PG / Resident', label: 'PG / Resident' },
-  { value: 'Other', label: 'Other' },
+/** Campus ambassador, influencer (content creator) or both. */
+export const MEMBER_KIND: Opt[] = [
+  { value: 'ambassador', label: 'Campus Ambassador', tone: 'info' },
+  { value: 'influencer', label: 'Influencer', tone: 'brand' },
+  { value: 'both', label: 'Ambassador + Influencer', tone: 'good' },
 ]
+export const isInfluencer = (kind: string | null | undefined) => kind === 'influencer' || kind === 'both'
+export const isCampusAmbassador = (kind: string | null | undefined) => kind === 'ambassador' || kind === 'both'
+
+export const REEL_PLATFORM: Opt[] = [
+  { value: 'instagram', label: 'Instagram' },
+  { value: 'youtube', label: 'YouTube' },
+  { value: 'other', label: 'Other' },
+]
+
+/** Discussion topics (stored in messages.channel). */
+export const CHAT_CHANNELS: Opt[] = [
+  { value: 'general', label: 'General' },
+  { value: 'myth', label: 'Myth videos' },
+  { value: 'reaction', label: 'Reaction videos' },
+  { value: 'idea', label: 'Session ideas' },
+]
+
+/** Labels shown next to a chat author / in the team list. */
+export const PERSON_ROLE: Record<string, string> = {
+  admin: 'Admin',
+  viewer: 'Manager',
+  ambassador: 'Campus Ambassador',
+  influencer: 'Influencer',
+  both: 'Ambassador + Influencer',
+  pending: 'Waiting for approval',
+}
 
 export const COURSES = ['MBBS', 'BDS', 'BAMS', 'BHMS', 'B.Pharm', 'Pharm.D', 'B.Sc Nursing', 'BPT', 'Other']
 

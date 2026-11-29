@@ -81,16 +81,16 @@ export function Overview() {
       </Card>
 
       {/* Role cards */}
-      <div className="mb-5 grid gap-4 lg:grid-cols-3">
+      <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <RoleCard
           role={roleOf('amb')}
           stats={[
-            { label: 'Ambassadors added', value: num(am.added), delta: d(am.added, amP?.added) },
+            { label: 'People onboarded', value: num(am.added), delta: d(am.added, amP?.added) },
             { label: 'Works logged', value: num(am.works), delta: d(am.works, amP?.works), hint: `${num(am.reach)} students reached` },
             { label: 'Sales', value: inr(am.revenue), hint: `${am.salesCount} sales · ${am.units} units`, delta: d(am.salesCount, amP?.salesCount), deltaUnit: 'sales' },
-            { label: 'Updates & feedback', value: `${am.updates} · ${am.feedback}`, hint: 'updates sent · feedback collected' },
+            { label: 'Announcements & feedback', value: `${am.updates} · ${am.feedback}`, hint: 'announcements · feedback' },
           ]}
-          footer={`${am.active} active · ${am.pipeline} in pipeline · ${am.total} ambassadors in total`}
+          footer={`${am.active} active · ${am.pipeline} in pipeline · ${am.influencers} influencers · ${am.total} people in total`}
         />
         <RoleCard
           role={roleOf('growth')}
@@ -138,7 +138,7 @@ export function Overview() {
         </div>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader
             title="Recent work"
@@ -163,7 +163,7 @@ export function Overview() {
               <ol className="divide-y divide-line">
                 {top.map(({ a, s }, i) => (
                   <li key={a.id}>
-                    <Link to={`/ambassadors/${a.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-white/[0.02]">
+                    <Link to={`/ambassadors/${a.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-tint/[0.03]">
                       <span className={cx('grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold', i === 0 ? 'bg-warn/15 text-warn' : 'bg-raised text-muted')}>
                         {i === 0 ? <Trophy className="size-3.5" /> : i + 1}
                       </span>
@@ -296,7 +296,7 @@ function Attention({ icon: Icon, tone, to, children }: { icon: typeof Inbox; ton
   const color = tone === 'bad' ? 'text-bad-text' : tone === 'warn' ? 'text-warn' : 'text-info'
   return (
     <li>
-      <Link to={to} className="flex items-start gap-2.5 px-5 py-3 hover:bg-white/[0.02]">
+      <Link to={to} className="flex items-start gap-2.5 px-5 py-3 hover:bg-tint/[0.03]">
         <Icon className={cx('mt-0.5 size-4 shrink-0', color)} />
         <span className="text-fg">{children}</span>
       </Link>

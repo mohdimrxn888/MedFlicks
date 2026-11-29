@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { friendlyError } from '../lib/backend'
+import { DEMO_AUTH_KEY, demoCreateAccount, friendlyError } from '../lib/backend'
 import { isDemo, supabase } from '../lib/supabase'
 import type { Profile } from '../lib/types'
 
@@ -17,19 +17,22 @@ interface AuthCtx {
   recovery: boolean
   demo: boolean
   isAdmin: boolean
-  isMember: boolean
+  /** admin or manager (viewer): sees the whole tracker */
+  isStaff: boolean
+  /** campus ambassador / influencer account: sees their own space */
+  isAmbassador: boolean
   canEdit: boolean
   viewAsTeam: boolean
   setViewAsTeam: (v: boolean) => void
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
   finishRecovery: () => void
-  demoSignIn: () => void
+  demoSignIn: (id: string) => void
+  demoSignUp: (email: string, password: string, meta: Record<string, string>) => Promise<void>
 }
 
 const Ctx = createContext<AuthCtx | null>(null)
 
-const DEMO_AUTH_KEY = 'medflicks-tracker-demo-signed-in'
 const VIEW_AS_KEY = 'medflicks-tracker-view-as-team'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -43,7 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ---- session --------------------------------------------------------------
   useEffect(() => {
     if (isDemo) {
-      if (localStorage.getItem(DEMO_AUTH_KEY) === '1') setUser({ id: 'demo-admin', email: 'you@example.com' })
+      const id = localStorage.getItem(DEMO_AUTH_KEY)
+      if (id) setUser({ id, email: '' })
       setReady(true)
       return
     }
@@ -70,7 +74,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { demoSeed } = await import('../lib/demo')
       const raw = localStorage.getItem('medflicks-tracker-demo-db')
       const profiles: Profile[] = raw ? JSON.parse(raw).profiles : demoSeed().profiles
-      setProfile(profiles.find((p) => p.id === uid) ?? null)
+      const p = profiles.find((x) => x.id === uid) ?? null
+      setProfile(p)
+      if (p) setUser((u) => (u && !u.email ? { ...u, email: p.email } : u))
       return
     }
     const { data, error } = await supabase!.from('profiles').select('*').eq('id', uid).maybeSingle()
@@ -84,19 +90,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!user) {
-      setProfile(undefined)
-      return
-    }
     setProfile(undefined)
-    loadProfile(user.id)
-  }, [user, loadProfile])
+    if (user) loadProfile(user.id)
+  }, [user?.id, loadProfile]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshProfile = useCallback(async () => {
     if (user) await loadProfile(user.id)
   }, [user, loadProfile])
 
   const signOut = useCallback(async () => {
+    sessionStorage.removeItem(VIEW_AS_KEY)
+    setViewAsTeamState(false)
     if (isDemo) {
       localStorage.removeItem(DEMO_AUTH_KEY)
       setUser(null)
@@ -111,14 +115,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setViewAsTeamState(v)
   }, [])
 
-  const demoSignIn = useCallback(() => {
-    localStorage.setItem(DEMO_AUTH_KEY, '1')
-    setUser({ id: 'demo-admin', email: 'you@example.com' })
+  const demoSignIn = useCallback((id: string) => {
+    localStorage.setItem(DEMO_AUTH_KEY, id)
+    setUser({ id, email: '' })
   }, [])
+
+  const demoSignUp = useCallback(
+    async (email: string, password: string, meta: Record<string, string>) => {
+      const id = await demoCreateAccount(email, password, meta)
+      demoSignIn(id)
+    },
+    [demoSignIn],
+  )
 
   const value = useMemo<AuthCtx>(() => {
     const isAdmin = profile?.role === 'admin'
-    const isMember = isAdmin || profile?.role === 'viewer'
+    const isStaff = isAdmin || profile?.role === 'viewer'
     return {
       ready,
       user,
@@ -127,7 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       recovery,
       demo: isDemo,
       isAdmin,
-      isMember,
+      isStaff,
+      isAmbassador: profile?.role === 'ambassador',
       canEdit: isAdmin && !viewAsTeam,
       viewAsTeam: isAdmin && viewAsTeam,
       setViewAsTeam,
@@ -135,8 +148,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProfile,
       finishRecovery: () => setRecovery(false),
       demoSignIn,
+      demoSignUp,
     }
-  }, [ready, user, profile, profileError, recovery, viewAsTeam, setViewAsTeam, signOut, refreshProfile, demoSignIn])
+  }, [ready, user, profile, profileError, recovery, viewAsTeam, setViewAsTeam, signOut, refreshProfile, demoSignIn, demoSignUp])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

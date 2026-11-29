@@ -11,7 +11,7 @@ export function WorkList({ items, showRole = true }: { items: WorkItem[]; showRo
         const role = roleOf(it.role)
         return (
           <li key={`${it.table}-${it.id}`}>
-            <Link to={it.href} className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-white/[0.02]">
+            <Link to={it.href} className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-tint/[0.03]">
               {showRole && <RoleDot color={role.color} className="mt-1.5" />}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline gap-x-2">

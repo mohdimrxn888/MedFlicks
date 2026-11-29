@@ -29,12 +29,12 @@ export function Button({ variant = 'secondary', size = 'md', icon: Icon, loading
       disabled={disabled || loading}
       className={cx(
         'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand-hi/60 disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3.5 text-sm',
+        size === 'sm' ? 'h-9 px-3 text-[13px] sm:h-8 sm:px-2.5 sm:text-xs' : 'h-11 px-4 text-[15px] sm:h-9 sm:px-3.5 sm:text-sm',
         VARIANT[variant],
         className,
       )}
     >
-      {loading ? <LoaderCircle className="size-4 animate-spin" /> : Icon ? <Icon className={size === 'sm' ? 'size-3.5' : 'size-4'} /> : null}
+      {loading ? <LoaderCircle className="size-4 animate-spin" /> : Icon ? <Icon className={size === 'sm' ? 'size-4 sm:size-3.5' : 'size-[18px] sm:size-4'} /> : null}
       {children}
     </button>
   )
@@ -42,12 +42,12 @@ export function Button({ variant = 'secondary', size = 'md', icon: Icon, loading
 
 // ---- Badge ------------------------------------------------------------------
 const TONE: Record<Tone, string> = {
-  neutral: 'bg-white/[0.06] text-muted ring-white/10',
+  neutral: 'bg-tint/[0.06] text-muted ring-tint/10',
   info: 'bg-info/10 text-info ring-info/25',
   good: 'bg-good/10 text-good-text ring-good/25',
   warn: 'bg-warn/10 text-warn ring-warn/25',
   bad: 'bg-bad/10 text-bad-text ring-bad/25',
-  brand: 'bg-[#9887ef]/12 text-[#bdb3f7] ring-[#9887ef]/30',
+  brand: 'bg-violet/12 text-violet-text ring-violet/30',
 }
 
 export function Badge({ tone = 'neutral', dot, children, className }: { tone?: Tone; dot?: string; children: ReactNode; className?: string }) {
@@ -66,9 +66,9 @@ export function Card({ children, className }: { children: ReactNode; className?:
 
 export function CardHeader({ title, subtitle, right }: { title: ReactNode; subtitle?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5 sm:py-4">
       <div className="min-w-0">
-        <h3 className="text-sm font-semibold text-fg">{title}</h3>
+        <h3 className="text-[15px] font-semibold text-fg sm:text-sm">{title}</h3>
         {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
       </div>
       {right}
@@ -119,7 +119,7 @@ function DeltaIcon({ delta }: { delta: number }) {
 export function PageHeader({ role, title, subtitle, right }: { role?: JobRole; title: string; subtitle?: ReactNode; right?: ReactNode }) {
   const Icon = role?.icon
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 sm:mb-6">
       <div className="flex min-w-0 items-start gap-3">
         {Icon && (
           <div
@@ -130,11 +130,11 @@ export function PageHeader({ role, title, subtitle, right }: { role?: JobRole; t
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">{title}</h1>
-          {subtitle && <p className="mt-1 max-w-2xl text-sm text-muted">{subtitle}</p>}
+          <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-fg sm:text-2xl">{title}</h1>
+          {subtitle && <p className="mt-1 max-w-2xl text-[13px] text-muted sm:text-sm">{subtitle}</p>}
         </div>
       </div>
-      {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
+      {right && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{right}</div>}
     </div>
   )
 }
@@ -150,7 +150,7 @@ export function Tabs<T extends string>({
   onChange: (v: T) => void
 }) {
   return (
-    <div className="scrollbar-thin -mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1" role="tablist">
+    <div className="no-scrollbar -mx-4 mb-4 flex gap-1 overflow-x-auto px-4 pb-1 sm:-mx-1 sm:px-1" role="tablist">
       {tabs.map((t) => (
         <button
           key={t.value}
@@ -158,13 +158,13 @@ export function Tabs<T extends string>({
           aria-selected={t.value === value}
           onClick={() => onChange(t.value)}
           className={cx(
-            'flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
+            'flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors sm:py-1.5',
             t.value === value ? 'bg-raised text-fg ring-1 ring-line-strong' : 'text-muted hover:bg-panel hover:text-fg',
           )}
         >
           {t.label}
           {t.count != null && (
-            <span className={cx('rounded-full px-1.5 text-[11px] tabular', t.value === value ? 'bg-brand/20 text-[#ff8a98]' : 'bg-white/5 text-faint')}>
+            <span className={cx('rounded-full px-1.5 text-[11px] tabular', t.value === value ? 'bg-brand/15 text-brand-text' : 'bg-tint/5 text-faint')}>
               {t.count}
             </span>
           )}
@@ -185,14 +185,14 @@ export function Chips<T extends string>({
   onChange: (v: T) => void
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
       {options.map((o) => (
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
           aria-pressed={o.value === value}
           className={cx(
-            'cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+            'shrink-0 cursor-pointer rounded-full border px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors sm:px-2.5 sm:py-1 sm:text-xs',
             o.value === value ? 'border-brand/60 bg-brand/15 text-fg' : 'border-line-strong text-muted hover:border-faint hover:text-fg',
           )}
         >

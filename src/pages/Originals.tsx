@@ -1,10 +1,10 @@
 import { format, parseISO } from 'date-fns'
-import { CalendarPlus, Check, ChevronDown, Clapperboard, ExternalLink, Pencil, UserPlus, X } from 'lucide-react'
+import { CalendarPlus, Check, ChevronDown, Clapperboard, ExternalLink, Film, MessagesSquare, Pencil, Plus, UserPlus, Video, X } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { WhatsAppButton } from '../components/Contact'
 import { FormModal, type FormSpec } from '../components/RecordForm'
 import { PeriodPicker } from '../components/PeriodPicker'
-import { RoleScope } from '../components/RoleScope'
 import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Spinner, Stat, cx } from '../components/ui'
 import { useAuth } from '../context/auth'
 import { useData } from '../context/data'
@@ -13,23 +13,27 @@ import { useToast } from '../context/toast'
 import { addDaysIso, fmtDate, inRange, relDays, todayIso } from '../lib/dates'
 import { num, safeUrl } from '../lib/format'
 import { GUEST_FIELDS, SESSION_FIELDS } from '../lib/forms'
-import { originalsMetrics } from '../lib/metrics'
+import { originalsMetrics, reelMetrics } from '../lib/metrics'
 import { APPROVAL, GUEST_STATUS, optLabel, optTone, SESSION_STATUS } from '../lib/options'
 import { roleOf } from '../lib/roles'
-import type { Guest, OriginalsSession } from '../lib/types'
+import type { Guest, OriginalsSession, Reel } from '../lib/types'
+import { useAmbassadorForms } from './useAmbassadorForms'
 
 const role = roleOf('orig')
 
 export function Originals() {
   const { db, loading, lastLoaded, create, update, remove } = useData()
-  const { canEdit } = useAuth()
+  const { canEdit, isAmbassador } = useAuth()
   const { period } = usePeriod()
   const toast = useToast()
   const [spec, setSpec] = useState<FormSpec | null>(null)
+  const forms = useAmbassadorForms()
 
   if (loading && !lastLoaded) return <Spinner />
+  if (isAmbassador) return <MemberOriginals />
 
   const m = originalsMetrics(db, period)
+  const rm = reelMetrics(db, period)
   const today = todayIso()
   const upcoming = db.originals_sessions
     .filter((s) => (s.status === 'planning' || s.status === 'scheduled') && s.session_date >= today)
@@ -83,10 +87,13 @@ export function Originals() {
       <PageHeader
         role={role}
         title={role.name}
-        subtitle={role.summary}
+        subtitle="Students join on Google Meet, the session is recorded, and MedFlicks cuts reels from it for Instagram."
         right={
           <>
             <PeriodPicker />
+            <Link to="/discussion" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3.5 text-sm font-medium text-fg hover:bg-hover">
+              <MessagesSquare className="size-4" /> Discussion
+            </Link>
             {canEdit && (
               <Button variant="primary" icon={CalendarPlus} onClick={() => openSession()}>
                 Plan session
@@ -95,7 +102,6 @@ export function Originals() {
           </>
         }
       />
-      <RoleScope role={role} />
 
       <Cadence />
 
@@ -103,7 +109,7 @@ export function Originals() {
         <Stat label="Sessions held" value={m.held} hint={period.label} />
         <Stat label="Guests coordinated" value={m.guests} hint="confirmed or appeared" />
         <Stat label="Views" value={m.views == null ? '—' : num(m.views)} hint="on sessions held" />
-        <Stat label="Ambassadors engaged" value={m.ambassadorsEngaged} />
+        <Stat label="Reels cut" value={num(rm.fromSessions)} hint={rm.sessionViews ? `${num(rm.sessionViews)} views` : 'from sessions'} />
         <Stat label="New leads" value={m.leads} hint="ambassador / contributor" />
       </div>
 
@@ -112,7 +118,7 @@ export function Originals() {
           <h2 className="mb-3 text-sm font-semibold text-fg">Upcoming</h2>
           <div className="space-y-3">
             {upcoming.map((s) => (
-              <SessionCard key={s.id} s={s} onEdit={openSession} onGuest={openGuest} defaultOpen />
+              <SessionCard key={s.id} s={s} onEdit={openSession} onGuest={openGuest} onReel={(sid, r) => forms.openReel(r, { sessionId: sid })} defaultOpen />
             ))}
           </div>
         </section>
@@ -123,7 +129,7 @@ export function Originals() {
         {listed.length ? (
           <div className="space-y-3">
             {listed.map((s) => (
-              <SessionCard key={s.id} s={s} onEdit={openSession} onGuest={openGuest} />
+              <SessionCard key={s.id} s={s} onEdit={openSession} onGuest={openGuest} onReel={(sid, r) => forms.openReel(r, { sessionId: sid })} />
             ))}
           </div>
         ) : (
@@ -139,6 +145,58 @@ export function Originals() {
       </section>
 
       <FormModal spec={spec} onClose={() => setSpec(null)} />
+      {forms.modal}
+    </>
+  )
+}
+
+/** What ambassadors & influencers see: upcoming sessions with the Meet link, and past sessions with their reels. */
+function MemberOriginals() {
+  const { db } = useData()
+  const today = todayIso()
+  const upcoming = db.originals_sessions
+    .filter((s) => (s.status === 'planning' || s.status === 'scheduled') && s.session_date >= today)
+    .sort((a, b) => (a.session_date < b.session_date ? -1 : 1))
+  const past = db.originals_sessions
+    .filter((s) => s.status === 'held' || s.status === 'published')
+    .sort((a, b) => (a.session_date < b.session_date ? 1 : -1))
+
+  return (
+    <>
+      <PageHeader
+        role={role}
+        title="MedFlicks Originals"
+        subtitle="Join live sessions on Google Meet. Every session is recorded and cut into reels for the MedFlicks Instagram."
+        right={
+          <Link to="/discussion" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-sm font-medium text-white hover:bg-brand-hi">
+            <MessagesSquare className="size-4" /> Share ideas in Discussion
+          </Link>
+        }
+      />
+      <section className="mb-6">
+        <h2 className="mb-3 text-sm font-semibold text-fg">Upcoming</h2>
+        {upcoming.length ? (
+          <div className="space-y-3">
+            {upcoming.map((s) => (
+              <SessionCard key={s.id} s={s} defaultOpen />
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <EmptyState icon={Clapperboard} title="Nothing scheduled yet" text="The next session and its Google Meet link will appear here." />
+          </Card>
+        )}
+      </section>
+      {past.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold text-fg">Past sessions</h2>
+          <div className="space-y-3">
+            {past.map((s) => (
+              <SessionCard key={s.id} s={s} />
+            ))}
+          </div>
+        </section>
+      )}
     </>
   )
 }
@@ -204,15 +262,21 @@ function SessionCard({
   s,
   onEdit,
   onGuest,
+  onReel,
   defaultOpen,
 }: {
   s: OriginalsSession
-  onEdit: (s: OriginalsSession) => void
-  onGuest: (sessionId: string, g?: Guest) => void
+  onEdit?: (s: OriginalsSession) => void
+  onGuest?: (sessionId: string, g?: Guest) => void
+  onReel?: (sessionId: string, r?: Reel) => void
   defaultOpen?: boolean
 }) {
   const { db } = useData()
-  const { canEdit } = useAuth()
+  const { canEdit: admin, isStaff } = useAuth()
+  const canEdit = admin && !!onEdit
+  const reels = db.reels.filter((r) => r.session_id === s.id).sort((a, b) => (a.posted_on < b.posted_on ? 1 : -1))
+  const meet = safeUrl(s.meet_link)
+  const upcoming = (s.status === 'planning' || s.status === 'scheduled') && s.session_date >= todayIso()
   const [open, setOpen] = useState(!!defaultOpen)
   const guests = db.originals_guests.filter((g) => g.session_id === s.id).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
   const confirmed = guests.filter((g) => g.status === 'confirmed' || g.status === 'appeared').length
@@ -223,7 +287,7 @@ function SessionCard({
   return (
     <Card className="overflow-hidden">
       <div className="flex items-stretch">
-        <button onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 cursor-pointer items-start gap-4 p-4 text-left hover:bg-white/[0.02]" aria-expanded={open}>
+        <button onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 cursor-pointer items-start gap-4 p-4 text-left hover:bg-tint/[0.03]" aria-expanded={open}>
           <div className="w-14 shrink-0 rounded-xl border border-line-strong bg-raised py-1.5 text-center">
             <div className="text-[10px] font-semibold tracking-wider text-role-orig uppercase">{format(date, 'MMM')}</div>
             <div className="text-xl leading-tight font-semibold text-fg">{format(date, 'd')}</div>
@@ -233,13 +297,20 @@ function SessionCard({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-fg">{s.title}</span>
               <Badge tone={optTone(SESSION_STATUS, s.status)}>{optLabel(SESSION_STATUS, s.status)}</Badge>
-              <Badge tone={optTone(APPROVAL, s.approval)}>{optLabel(APPROVAL, s.approval)}</Badge>
+              {isStaff && <Badge tone={optTone(APPROVAL, s.approval)}>{optLabel(APPROVAL, s.approval)}</Badge>}
             </div>
             <div className="mt-0.5 text-sm text-muted">{[s.subject, s.topic, s.format].filter(Boolean).join(' · ') || '—'}</div>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-faint">
-              <span>
-                Guests: <span className="text-fg">{confirmed}</span> confirmed of {guests.length}
-              </span>
+              {isStaff && (
+                <span>
+                  Guests: <span className="text-fg">{confirmed}</span> confirmed of {guests.length}
+                </span>
+              )}
+              {reels.length > 0 && (
+                <span>
+                  Reels: <span className="text-fg">{reels.length}</span>
+                </span>
+              )}
               {s.views != null && (
                 <span>
                   Views: <span className="text-fg">{num(s.views)}</span>
@@ -259,9 +330,16 @@ function SessionCard({
           </div>
           <ChevronDown className={cx('mt-1 size-4 shrink-0 text-faint transition-transform', open && 'rotate-180')} />
         </button>
+        {upcoming && meet && (
+          <div className="flex items-center border-l border-line px-3">
+            <a href={meet} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-role-orig px-3 text-sm font-medium whitespace-nowrap text-white hover:opacity-90">
+              <Video className="size-4" /> <span className="hidden sm:inline">Join Meet</span>
+            </a>
+          </div>
+        )}
         {canEdit && (
           <div className="border-l border-line p-2">
-            <button onClick={() => onEdit(s)} className="cursor-pointer rounded-md p-2 text-faint hover:bg-raised hover:text-fg" aria-label="Edit session">
+            <button onClick={() => onEdit?.(s)} className="cursor-pointer rounded-md p-2 text-faint hover:bg-raised hover:text-fg" aria-label="Edit session">
               <Pencil className="size-4" />
             </button>
           </div>
@@ -281,6 +359,11 @@ function SessionCard({
                 <p className="whitespace-pre-line text-muted">{s.notes}</p>
               </div>
             )}
+            {meet && !upcoming && isStaff && (
+              <a href={meet} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-info hover:underline">
+                <Video className="size-3" /> Meet link
+              </a>
+            )}
             {(rec || pub) && (
               <div className="flex flex-wrap gap-3 text-xs">
                 {rec && (
@@ -296,11 +379,13 @@ function SessionCard({
               </div>
             )}
           </div>
+          <div className="space-y-4">
+          {isStaff && (
           <div>
             <div className="mb-2 flex items-center justify-between">
               <div className="text-xs font-medium text-muted">Guests</div>
               {canEdit && (
-                <Button size="sm" icon={UserPlus} onClick={() => onGuest(s.id)}>
+                <Button size="sm" icon={UserPlus} onClick={() => onGuest?.(s.id)}>
                   Add guest
                 </Button>
               )}
@@ -318,7 +403,7 @@ function SessionCard({
                     </div>
                     <WhatsAppButton name={g.name} phone={g.phone} compact />
                     {canEdit && (
-                      <button onClick={() => onGuest(s.id, g)} className="cursor-pointer rounded-md p-1.5 text-faint hover:bg-raised hover:text-fg" aria-label={`Edit ${g.name}`}>
+                      <button onClick={() => onGuest?.(s.id, g)} className="cursor-pointer rounded-md p-1.5 text-faint hover:bg-raised hover:text-fg" aria-label={`Edit ${g.name}`}>
                         <Pencil className="size-3.5" />
                       </button>
                     )}
@@ -328,6 +413,49 @@ function SessionCard({
             ) : (
               <p className="rounded-xl border border-dashed border-line-strong px-3 py-4 text-center text-xs text-faint">No guests yet</p>
             )}
+          </div>
+          )}
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <div className="text-xs font-medium text-muted">Reels from this session</div>
+              {canEdit && onReel && (
+                <Button size="sm" icon={Plus} onClick={() => onReel(s.id)}>
+                  Add reel
+                </Button>
+              )}
+            </div>
+            {reels.length ? (
+              <ul className="divide-y divide-line rounded-xl border border-line bg-panel">
+                {reels.map((r) => {
+                  const url = safeUrl(r.url)
+                  return (
+                    <li key={r.id} className="flex items-center gap-3 px-3 py-2.5">
+                      <Film className="size-3.5 shrink-0 text-brand-hi" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm text-fg">{r.title}</div>
+                        <div className="text-xs text-faint">
+                          {fmtDate(r.posted_on)}
+                          {r.views != null && ` · ${num(r.views)} views`}
+                        </div>
+                      </div>
+                      {url && (
+                        <a href={url} target="_blank" rel="noopener noreferrer" className="rounded-md p-1.5 text-faint hover:bg-raised hover:text-fg" aria-label="Open reel">
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      )}
+                      {canEdit && onReel && (
+                        <button onClick={() => onReel(s.id, r)} className="cursor-pointer rounded-md p-1.5 text-faint hover:bg-raised hover:text-fg" aria-label="Edit reel">
+                          <Pencil className="size-3.5" />
+                        </button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="rounded-xl border border-dashed border-line-strong px-3 py-4 text-center text-xs text-faint">{upcoming ? 'Reels appear here after the session' : 'No reels added yet'}</p>
+            )}
+          </div>
           </div>
         </div>
       )}

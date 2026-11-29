@@ -100,7 +100,7 @@ export function WorkChart({ items, mode, anchor, selected }: { items: WorkItem[]
               const dim = hover != null && hover !== i
               return (
                 <g key={d.start} opacity={dim ? 0.45 : 1} style={{ transition: 'opacity 120ms' }}>
-                  {d.isSelected && <rect x={i * band + 2} y={-M.top + 4} width={band - 4} height={plotH + M.top - 4} rx={6} fill="white" opacity={0.035} />}
+                  {d.isSelected && <rect x={i * band + 2} y={-M.top + 4} width={band - 4} height={plotH + M.top - 4} rx={6} style={{ fill: "var(--color-tint)" }} opacity={0.05} />}
                   {segs.map((s, k) => {
                     const hRaw = y(s.v)
                     const yTop = plotH - acc - hRaw
@@ -144,7 +144,7 @@ export function WorkChart({ items, mode, anchor, selected }: { items: WorkItem[]
 
         {h && hover != null && (
           <div
-            className="pointer-events-none absolute z-10 w-48 rounded-lg border border-line-strong bg-raised px-3 py-2.5 text-xs shadow-xl shadow-black/50"
+            className="pointer-events-none absolute z-10 w-48 rounded-lg border border-line-strong bg-raised px-3 py-2.5 text-xs shadow-xl shadow-black/25"
             style={{
               left: Math.min(Math.max(0, M.left + hover * band + band / 2 - 96), width - 192),
               top: Math.max(0, M.top + plotH - y(h.total) - 112),
@@ -183,7 +183,7 @@ export function WorkChart({ items, mode, anchor, selected }: { items: WorkItem[]
             </thead>
             <tbody className="tabular">
               {[...data].reverse().map((d) => (
-                <tr key={d.start} className={cx('border-b border-line/60', d.isSelected && 'bg-white/[0.03]')}>
+                <tr key={d.start} className={cx('border-b border-line/60', d.isSelected && 'bg-tint/[0.04]')}>
                   <td className="py-1.5 pr-3 text-muted">{d.longLabel}</td>
                   {JOB_ROLES.map((r) => (
                     <td key={r.key} className="px-3 py-1.5 text-right text-fg">

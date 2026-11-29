@@ -19,12 +19,12 @@ export function WhatsAppButton({ name, phone, compact, className }: { name: stri
       title={`Message ${name} on WhatsApp`}
       onClick={(e) => e.stopPropagation()}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#25D366]/35 bg-[#25D366]/10 font-medium text-[#5fe08f] transition-colors hover:bg-[#25D366]/20',
-        compact ? 'size-8' : 'h-8 px-2.5 text-xs',
+        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-wa/35 bg-wa/10 font-medium text-wa-text transition-colors hover:bg-wa/20',
+        compact ? 'size-11 sm:size-8' : 'h-10 px-3 text-[13px] sm:h-8 sm:px-2.5 sm:text-xs',
         className,
       )}
     >
-      <MessageCircle className="size-3.5" />
+      <MessageCircle className={compact ? 'size-5 sm:size-3.5' : 'size-4 sm:size-3.5'} />
       {!compact && 'WhatsApp'}
       {compact && <span className="sr-only">WhatsApp {name}</span>}
     </a>
@@ -34,7 +34,7 @@ export function WhatsAppButton({ name, phone, compact, className }: { name: stri
 export function ContactLinks({ name, phone, email, instagram }: { name: string; phone?: string | null; email?: string | null; instagram?: string | null }) {
   const tel = telLink(phone)
   const ig = instaLink(instagram)
-  const cls = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-2.5 text-xs font-medium text-fg hover:bg-hover'
+  const cls = 'inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3 text-[13px] font-medium text-fg hover:bg-hover sm:h-8 sm:px-2.5 sm:text-xs'
   return (
     <div className="flex flex-wrap gap-2">
       <WhatsAppButton name={name} phone={phone ?? null} />

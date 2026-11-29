@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { friendlyError, getBackend, type Backend } from '../lib/backend'
+import { friendlyError, getBackend, type Backend, type MyDetails } from '../lib/backend'
 import { isDemo } from '../lib/supabase'
-import { emptyDb, type Db, type Row, type TableName } from '../lib/types'
+import { emptyDb, type Ambassador, type Db, type Row, type TableName } from '../lib/types'
 import { useAuth } from './auth'
 
 interface DataCtx {
@@ -13,12 +13,15 @@ interface DataCtx {
   create: <K extends TableName>(table: K, row: Partial<Row<K>>) => Promise<Row<K>>
   update: <K extends TableName>(table: K, id: string, patch: Partial<Row<K>>) => Promise<Row<K>>
   remove: (table: TableName, id: string) => Promise<void>
+  saveMyDetails: (d: MyDetails) => Promise<Ambassador>
+  backend: () => Promise<Backend>
 }
 
 const Ctx = createContext<DataCtx | null>(null)
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { isMember, user } = useAuth()
+  const { isStaff, isAmbassador, user } = useAuth()
+  const canLoad = isStaff || isAmbassador
   const [db, setDb] = useState<Db>(emptyDb)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -45,19 +48,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [backend])
 
   useEffect(() => {
-    if (isMember) reload()
+    if (canLoad) reload()
     else setDb(emptyDb())
-  }, [isMember, user?.id, reload])
+  }, [canLoad, user?.id, reload])
 
   // Refresh when the tab regains focus (so the team sees fresh numbers).
   useEffect(() => {
-    if (!isMember) return
+    if (!canLoad) return
     const onFocus = () => {
       if (document.visibilityState === 'visible' && lastLoaded && Date.now() - lastLoaded.getTime() > 60_000) reload()
     }
     document.addEventListener('visibilitychange', onFocus)
     return () => document.removeEventListener('visibilitychange', onFocus)
-  }, [isMember, lastLoaded, reload])
+  }, [canLoad, lastLoaded, reload])
 
   const create = useCallback(
     async <K extends TableName>(table: K, row: Partial<Row<K>>) => {
@@ -89,9 +92,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [backend, reload],
   )
 
+  const saveMyDetails = useCallback(
+    async (d: MyDetails) => {
+      const saved = await (await backend()).saveMyDetails(d)
+      setDb((prev) => ({
+        ...prev,
+        ambassadors: prev.ambassadors.some((a) => a.id === saved.id) ? prev.ambassadors.map((a) => (a.id === saved.id ? saved : a)) : [saved, ...prev.ambassadors],
+      }))
+      return saved
+    },
+    [backend],
+  )
+
   const value = useMemo(
-    () => ({ db, loading, error, lastLoaded, reload, create, update, remove }),
-    [db, loading, error, lastLoaded, reload, create, update, remove],
+    () => ({ db, loading, error, lastLoaded, reload, create, update, remove, saveMyDetails, backend }),
+    [db, loading, error, lastLoaded, reload, create, update, remove, saveMyDetails, backend],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

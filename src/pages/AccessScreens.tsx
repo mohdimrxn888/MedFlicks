@@ -5,17 +5,20 @@ import { useAuth } from '../context/auth'
 import { AuthShell } from './Login'
 
 export function PendingApproval() {
-  const { user, signOut, refreshProfile } = useAuth()
+  const { user, profile, signOut, refreshProfile } = useAuth()
   const [busy, setBusy] = useState(false)
+  const asked = profile?.requested_role === 'admin'
   return (
     <AuthShell>
       <div className="mb-4 grid size-11 place-items-center rounded-xl bg-warn/10 text-warn">
         <Clock className="size-5" />
       </div>
-      <h2 className="text-xl font-semibold text-fg">Waiting for approval</h2>
+      <h2 className="text-xl font-semibold text-fg">{asked ? 'Admin request sent' : 'Waiting for approval'}</h2>
       <p className="mt-2 text-sm text-muted">
-        Your account <span className="text-fg">{user?.email}</span> has been created. The tracker admin needs to approve it before you can see the
-        dashboard. Ask them to approve you on the Team access page.
+        Your account <span className="text-fg">{user?.email}</span> is set up.{' '}
+        {asked
+          ? 'The tracker owner needs to approve your admin access — you’ll get in as soon as they do.'
+          : 'An admin needs to give you access. Ask them to approve you on the Team page.'}
       </p>
       <div className="mt-6 flex gap-2">
         <Button
@@ -48,7 +51,7 @@ export function SetupIncomplete() {
       <h2 className="text-xl font-semibold text-fg">Database setup isn’t finished</h2>
       <p className="mt-2 text-sm text-muted">
         You’re signed in, but no profile was found for your account. The database migration (<code className="text-fg">supabase/migrations</code>) probably hasn’t been
-        applied yet — check the Supabase GitHub integration, then press “Check again”.
+        applied yet — run it in the Supabase SQL Editor, then press “Check again”.
       </p>
       {profileError && <p className="mt-3 rounded-lg border border-line-strong bg-raised px-3 py-2 text-xs text-muted">{profileError}</p>}
       <div className="mt-6 flex gap-2">

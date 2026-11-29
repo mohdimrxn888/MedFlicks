@@ -1,6 +1,7 @@
 import { dayOf, inRange, todayIso, addDaysIso, type Range } from './dates'
 import { inr, num } from './format'
-import { ACTIVITY_KIND, AMBASSADOR_STATUS, GROWTH_CATEGORY, GROWTH_STATUS, optLabel, SESSION_STATUS, UPDATE_KIND } from './options'
+import { countryName } from './countries'
+import { ACTIVITY_KIND, AMBASSADOR_STATUS, GROWTH_CATEGORY, GROWTH_STATUS, isInfluencer, MEMBER_KIND, optLabel, SESSION_STATUS, UPDATE_KIND } from './options'
 import type { RoleKey } from './roles'
 import type { Ambassador, Db, TableName } from './types'
 
@@ -25,8 +26,8 @@ export function workItems(db: Db): WorkItem[] {
 
   for (const a of db.ambassadors)
     items.push({
-      id: a.id, table: 'ambassadors', role: 'amb', date: dayOf(a.created_at), kind: 'Ambassador added',
-      title: a.full_name, meta: `${a.college_name} · ${optLabel(AMBASSADOR_STATUS, a.status)}`, href: `/ambassadors/${a.id}`,
+      id: a.id, table: 'ambassadors', role: 'amb', date: dayOf(a.created_at), kind: a.user_id ? `${optLabel(MEMBER_KIND, a.kind)} joined` : `${optLabel(MEMBER_KIND, a.kind)} added`,
+      title: a.full_name, meta: `${a.college_name} · ${countryName(a.country)} · ${optLabel(AMBASSADOR_STATUS, a.status)}`, href: `/ambassadors/${a.id}`,
     })
   for (const x of db.ambassador_activities)
     items.push({
@@ -62,6 +63,13 @@ export function workItems(db: Db): WorkItem[] {
         id: s.id, table: 'originals_sessions', role: 'orig', date: s.session_date, kind: `Originals session · ${optLabel(SESSION_STATUS, s.status)}`,
         title: s.title, meta: [s.subject, s.topic].filter(Boolean).join(' · '), href: '/originals',
       })
+  for (const r of db.reels)
+    items.push({
+      id: r.id, table: 'reels', role: r.member_id ? 'amb' : 'orig', date: r.posted_on, kind: r.member_id ? 'Reel posted' : 'Originals reel',
+      title: r.title,
+      meta: [r.member_id ? ambName.get(r.member_id) : sessionTitle.get(r.session_id ?? '') ?? 'MedFlicks', r.views != null ? `${num(r.views)} views` : null].filter(Boolean).join(' · '),
+      href: r.member_id ? '/influencers' : '/originals',
+    })
   for (const g of db.originals_guests)
     items.push({
       id: g.id, table: 'originals_guests', role: 'orig', date: dayOf(g.created_at), kind: 'Guest coordinated',
@@ -85,6 +93,7 @@ export function ambassadorMetrics(db: Db, r: Range) {
   const sales = db.ambassador_sales.filter((x) => inRange(x.sale_date, r))
   return {
     total: db.ambassadors.length,
+    influencers: db.ambassadors.filter((a) => isInfluencer(a.kind)).length,
     active: db.ambassadors.filter((a) => a.status === 'active').length,
     pipeline: db.ambassadors.filter((a) => ['prospect', 'contacted', 'onboarding'].includes(a.status)).length,
     added: db.ambassadors.filter((a) => inRange(dayOf(a.created_at), r)).length,
@@ -161,4 +170,38 @@ export function perAmbassador(db: Db, r: Range = { start: null, end: null }) {
     v.revenue += Number(s.amount)
   }
   return (id: string) => map.get(id) ?? { works: 0, reach: 0, sales: 0, units: 0, revenue: 0, lastWork: null }
+}
+
+export function reelMetrics(db: Db, r: Range) {
+  const list = db.reels.filter((x) => inRange(x.posted_on, r))
+  const byMembers = list.filter((x) => x.member_id)
+  const fromSessions = list.filter((x) => !x.member_id)
+  return {
+    total: list.length,
+    byMembers: byMembers.length,
+    fromSessions: fromSessions.length,
+    memberViews: sum(byMembers.map((x) => x.views)),
+    sessionViews: sum(fromSessions.map((x) => x.views)),
+    creators: new Set(byMembers.map((x) => x.member_id)).size,
+  }
+}
+
+export function perMemberReels(db: Db, r: Range = { start: null, end: null }) {
+  const map = new Map<string, { reels: number; views: number; last: string | null }>()
+  for (const x of db.reels) {
+    if (!x.member_id || !inRange(x.posted_on, r)) continue
+    const v = map.get(x.member_id) ?? { reels: 0, views: 0, last: null }
+    v.reels++
+    v.views += x.views ?? 0
+    if (!v.last || x.posted_on > v.last) v.last = x.posted_on
+    map.set(x.member_id, v)
+  }
+  return (id: string) => map.get(id) ?? { reels: 0, views: 0, last: null }
+}
+
+/** People who joined / were added in a range, grouped by country (largest first). */
+export function joinedByCountry(db: Db, r: Range) {
+  const m = new Map<string, number>()
+  for (const a of db.ambassadors) if (inRange(dayOf(a.created_at), r)) m.set(a.country, (m.get(a.country) ?? 0) + 1)
+  return [...m.entries()].sort((a, b) => b[1] - a[1])
 }

@@ -11,39 +11,68 @@ import {
   GROWTH_STATUS,
   GUEST_STATUS,
   INDIAN_STATES,
+  MEMBER_KIND,
+  REEL_PLATFORM,
   PLATFORM,
   SESSION_STATUS,
   SUBJECTS,
   TARGET_METRIC,
   UPDATE_KIND,
-  YEAR_OF_STUDY,
   type Opt,
 } from './options'
-import type { Ambassador } from './types'
+import type { Ambassador, OriginalsSession } from './types'
 
 export const ambassadorOptions = (list: Ambassador[]): Opt[] =>
   [...list]
     .sort((a, b) => a.full_name.localeCompare(b.full_name))
     .map((a) => ({ value: a.id, label: `${a.full_name} — ${a.college_name}` }))
 
+export const sessionOptions = (list: OriginalsSession[]): Opt[] =>
+  [...list]
+    .sort((a, b) => (a.session_date < b.session_date ? 1 : -1))
+    .map((s) => ({ value: s.id, label: `${s.title} (${s.session_date})` }))
+
 export const AMBASSADOR_FIELDS: FieldDef[] = [
   { name: 'full_name', label: 'Full name', required: true },
-  { name: 'phone', label: 'WhatsApp / phone number', type: 'tel', placeholder: '98765 43210', help: '10-digit numbers are treated as Indian (+91).' },
-  { name: 'college_name', label: 'College', required: true, full: true, placeholder: 'e.g. Government Medical College, Kozhikode' },
+  { name: 'kind', label: 'Joins as', type: 'select', options: MEMBER_KIND, required: true },
+  { name: 'phone', label: 'WhatsApp number', type: 'tel', placeholder: '+91 98765 43210', help: 'Include the country code. 10-digit numbers are treated as Indian (+91).' },
+  { name: 'instagram', label: 'Instagram', placeholder: '@handle or profile link' },
+  { name: 'country', label: 'Country of study', type: 'country', required: true },
+  { name: 'year_of_study', label: 'Year of study', type: 'year' },
+  { name: 'college_name', label: 'College / university', required: true, full: true, placeholder: 'e.g. Tashkent Medical Academy' },
   { name: 'college_city', label: 'City' },
-  { name: 'college_state', label: 'State', suggestions: INDIAN_STATES },
-  { name: 'university', label: 'University', placeholder: 'e.g. KUHS, MUHS, RGUHS' },
+  { name: 'college_state', label: 'State / region', suggestions: INDIAN_STATES },
   { name: 'course', label: 'Course', suggestions: COURSES },
-  { name: 'year_of_study', label: 'Year of study', type: 'select', options: YEAR_OF_STUDY },
   { name: 'status', label: 'Status', type: 'select', options: AMBASSADOR_STATUS, required: true },
   { name: 'email', label: 'Email', type: 'email' },
-  { name: 'instagram', label: 'Instagram', placeholder: '@handle' },
-  { name: 'referral_code', label: 'Referral / coupon code', help: 'Used to attribute sales to this ambassador.' },
-  { name: 'joined_on', label: 'Joined as ambassador on', type: 'date' },
+  { name: 'referral_code', label: 'Referral / coupon code', help: 'Used to attribute sales to this person.' },
+  { name: 'joined_on', label: 'Joined on', type: 'date' },
   { name: 'last_contacted_on', label: 'Last contacted on', type: 'date' },
   { name: 'engagement', label: 'Engagement', type: 'select', options: ENGAGEMENT },
   { name: 'quality_rating', label: 'Quality rating', type: 'rating' },
   { name: 'notes', label: 'Notes', type: 'textarea', placeholder: 'Anything useful — availability, strengths, batch size…' },
+]
+
+/** What an ambassador / influencer can edit about themselves. */
+export const MY_DETAILS_FIELDS: FieldDef[] = [
+  { name: 'full_name', label: 'Full name', required: true },
+  { name: 'kind', label: 'I am a', type: 'select', options: MEMBER_KIND, required: true },
+  { name: 'phone', label: 'WhatsApp number', type: 'tel', placeholder: '+91 98765 43210', required: true },
+  { name: 'instagram', label: 'Instagram', placeholder: '@handle or profile link' },
+  { name: 'country', label: 'Country of study', type: 'country', required: true },
+  { name: 'year_of_study', label: 'Year of study', type: 'year', required: true },
+  { name: 'college_name', label: 'College / university', required: true, full: true },
+  { name: 'college_city', label: 'City', full: true },
+]
+
+export const reelFields = (members: Opt[] | null, sessions: Opt[]): FieldDef[] => [
+  ...(members ? [{ name: 'member_id', label: 'Posted by', type: 'select', options: members, emptyLabel: '— MedFlicks (from a session) —', full: true } as FieldDef] : []),
+  { name: 'title', label: 'Reel title / topic', required: true, full: true, placeholder: 'e.g. Myth: antibiotics cure the flu' },
+  { name: 'url', label: 'Link to the reel', type: 'url', placeholder: 'https://www.instagram.com/reel/…', full: true },
+  { name: 'posted_on', label: 'Posted on', type: 'date', required: true },
+  { name: 'platform', label: 'Platform', type: 'select', options: REEL_PLATFORM, required: true },
+  { name: 'views', label: 'Views (so far)', type: 'number', min: 0, step: '1' },
+  { name: 'session_id', label: 'From an Originals session', type: 'select', options: sessions, emptyLabel: '— No —' },
 ]
 
 export const activityFields = (amb: Opt[]): FieldDef[] => [
@@ -104,7 +133,8 @@ export const SESSION_FIELDS: FieldDef[] = [
   { name: 'title', label: 'Session title', required: true },
   { name: 'subject', label: 'Subject', suggestions: SUBJECTS },
   { name: 'topic', label: 'Topic' },
-  { name: 'format', label: 'Format', placeholder: 'e.g. Live panel, Q&A, reaction' },
+  { name: 'format', label: 'Format', placeholder: 'e.g. Myth-busting panel, reaction session' },
+  { name: 'meet_link', label: 'Google Meet link', type: 'url', placeholder: 'https://meet.google.com/…', full: true, help: 'Everyone in the app sees this on the session so students can join.' },
   { name: 'status', label: 'Status', type: 'select', options: SESSION_STATUS, required: true },
   { name: 'approval', label: 'MedFlicks editorial approval', type: 'select', options: APPROVAL, required: true },
   { name: 'clips', label: 'Topic & clip selection', type: 'textarea', placeholder: 'Which flicks / clips will be used and why' },
@@ -118,7 +148,7 @@ export const SESSION_FIELDS: FieldDef[] = [
 
 export const GUEST_FIELDS: FieldDef[] = [
   { name: 'name', label: 'Guest name', required: true },
-  { name: 'designation', label: 'Designation', placeholder: 'e.g. Asst. Professor, Pharmacology' },
+  { name: 'designation', label: 'Who they are', placeholder: 'e.g. 2nd year MBBS student, or Asst. Professor' },
   { name: 'college', label: 'College / institution' },
   { name: 'status', label: 'Status', type: 'select', options: GUEST_STATUS, required: true },
   { name: 'phone', label: 'WhatsApp / phone', type: 'tel' },

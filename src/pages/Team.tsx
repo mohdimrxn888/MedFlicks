@@ -1,92 +1,146 @@
-import { Check, Copy, ShieldCheck, UserCheck } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { Search, ShieldCheck, UserCheck } from 'lucide-react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
-import { Badge, Button, Card, CardHeader, PageHeader } from '../components/ui'
+import { InviteButton } from '../components/Invite'
+import { Badge, Button, Card, CardHeader, Chips, PageHeader } from '../components/ui'
 import { useAuth } from '../context/auth'
 import { useData } from '../context/data'
 import { useToast } from '../context/toast'
 import { friendlyError } from '../lib/backend'
 import { dayOf, fmtDate } from '../lib/dates'
+import { PERSON_ROLE } from '../lib/options'
 import type { Profile, Role } from '../lib/types'
 
-const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', viewer: 'Team viewer', pending: 'Pending approval' }
+const ROLE_OPTIONS: Array<{ value: Role; label: string }> = [
+  { value: 'admin', label: 'Admin (can edit)' },
+  { value: 'viewer', label: 'Manager (view-only)' },
+  { value: 'ambassador', label: 'Ambassador / influencer' },
+  { value: 'pending', label: 'No access' },
+]
+const TONE: Record<Role, 'warn' | 'brand' | 'info' | 'good'> = { pending: 'warn', admin: 'brand', viewer: 'info', ambassador: 'good' }
+
+type Group = 'waiting' | 'staff' | 'members' | 'all'
 
 export function Team() {
   const { isAdmin, viewAsTeam, profile, user, refreshProfile } = useAuth()
   const { db, update } = useData()
   const toast = useToast()
-  const [copied, setCopied] = useState(false)
+  const [q, setQ] = useState('')
+  const others = useMemo(() => db.profiles.filter((p) => p.id !== user?.id), [db.profiles, user?.id])
+  const waiting = others.filter((p) => p.role === 'pending')
+  const [group, setGroup] = useState<Group>(waiting.length ? 'waiting' : 'all')
 
   if (!isAdmin || viewAsTeam) return <Navigate to="/" replace />
 
   const me = db.profiles.find((p) => p.id === user?.id) ?? profile ?? null
-  const others = db.profiles
-    .filter((p) => p.id !== user?.id)
-    .sort((a, b) => (a.role === 'pending' ? -1 : b.role === 'pending' ? 1 : a.created_at < b.created_at ? -1 : 1))
-  const pending = others.filter((p) => p.role === 'pending')
+  const kindOf = (p: Profile) => db.ambassadors.find((a) => a.user_id === p.id)?.kind
+  const label = (p: Profile) => (p.role === 'ambassador' ? PERSON_ROLE[kindOf(p) ?? 'ambassador'] : PERSON_ROLE[p.role])
+
+  const needle = q.trim().toLowerCase()
+  const shown = others
+    .filter((p) => (group === 'waiting' ? p.role === 'pending' : group === 'staff' ? p.role === 'admin' || p.role === 'viewer' : group === 'members' ? p.role === 'ambassador' : true))
+    .filter((p) => !needle || `${p.full_name} ${p.email}`.toLowerCase().includes(needle))
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
 
   const setRole = async (p: Profile, role: Role) => {
     try {
       await update('profiles', p.id, { role })
-      toast(role === 'viewer' ? `${p.full_name || p.email} can now view the tracker` : role === 'pending' ? 'Access removed' : `${p.full_name || p.email} is now an admin`)
+      const who = p.full_name || p.email
+      toast(
+        role === 'admin'
+          ? `${who} is now an admin`
+          : role === 'viewer'
+            ? `${who} can now view everything (manager)`
+            : role === 'ambassador'
+              ? `${who} is now an ambassador / influencer`
+              : `${who} no longer has access`,
+      )
     } catch (e) {
       toast(friendlyError(e), 'error')
     }
   }
 
-  const copyLink = async () => {
-    await navigator.clipboard.writeText(window.location.origin)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
   return (
     <>
       <PageHeader
-        title="Team access"
-        subtitle="Share the tracker link with the MedFlicks team. They create an account, you approve them here. Team viewers can see everything but can’t change anything."
-        right={
-          <Button icon={copied ? Check : Copy} onClick={copyLink}>
-            {copied ? 'Link copied' : 'Copy tracker link'}
-          </Button>
-        }
+        title="Team"
+        subtitle="Who can sign in and what they can see. Ambassadors and influencers join instantly from the Invite link; admin requests wait for you here."
+        right={<InviteButton variant="primary" />}
       />
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
-        {me && <MyProfile me={me} onSaved={refreshProfile} />}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1.5fr]">
+        <div className="space-y-5">
+          {me && <MyProfile me={me} onSaved={refreshProfile} />}
+          <Card className="h-fit">
+            <CardHeader title="What each role can do" />
+            <dl className="space-y-3 px-5 py-4 text-sm">
+              {[
+                ['Admin', 'Adds and edits everything, approves people.'],
+                ['Manager', 'Sees the whole tracker and reports. Can’t change anything.'],
+                ['Ambassador / influencer', 'Own space: logs work and reels, sees announcements, Originals and Discussion.'],
+                ['No access', 'Can sign in but sees nothing (e.g. waiting for approval).'],
+              ].map(([t, d]) => (
+                <div key={t}>
+                  <dt className="font-medium text-fg">{t}</dt>
+                  <dd className="text-muted">{d}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+        </div>
 
-        <Card>
-          <CardHeader title="Members" subtitle={pending.length ? `${pending.length} waiting for approval` : `${others.length} other account${others.length === 1 ? '' : 's'}`} />
-          {others.length ? (
+        <Card className="max-lg:order-first">
+          <div className="flex flex-col gap-3 border-b border-line px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <Chips<Group>
+              value={group}
+              onChange={setGroup}
+              options={[
+                { value: 'waiting', label: 'Waiting', count: waiting.length },
+                { value: 'staff', label: 'Admins & managers', count: others.filter((p) => p.role === 'admin' || p.role === 'viewer').length },
+                { value: 'members', label: 'Ambassadors & influencers', count: others.filter((p) => p.role === 'ambassador').length },
+                { value: 'all', label: 'All', count: others.length },
+              ]}
+            />
+            {others.length > 8 && (
+              <div className="relative sm:w-56">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
+                <input className="field h-9 pl-9" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
+            )}
+          </div>
+          {shown.length ? (
             <ul className="divide-y divide-line">
-              {others.map((p) => (
+              {shown.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate text-sm font-medium text-fg">{p.full_name || '(no name)'}</span>
-                      <Badge tone={p.role === 'pending' ? 'warn' : p.role === 'admin' ? 'brand' : 'good'}>{ROLE_LABEL[p.role]}</Badge>
+                      <Badge tone={TONE[p.role]}>{label(p)}</Badge>
+                      {p.role === 'pending' && p.requested_role === 'admin' && <Badge tone="info">Asked for admin access</Badge>}
                     </div>
                     <div className="truncate text-xs text-muted">
-                      {p.email} · signed up {fmtDate(dayOf(p.created_at))}
+                      {p.email} · joined {fmtDate(dayOf(p.created_at))}
                     </div>
                   </div>
                   {p.role === 'pending' && (
-                    <Button size="sm" variant="primary" icon={UserCheck} onClick={() => setRole(p, 'viewer')}>
-                      Approve
+                    <Button size="sm" variant="primary" icon={UserCheck} onClick={() => setRole(p, p.requested_role === 'admin' || !p.requested_role ? 'admin' : 'ambassador')}>
+                      Approve{p.requested_role === 'admin' || !p.requested_role ? ' as admin' : ''}
                     </Button>
                   )}
                   <select className="field h-8 w-auto py-0 text-xs" value={p.role} onChange={(e) => setRole(p, e.target.value as Role)} aria-label={`Access for ${p.email}`}>
-                    <option value="viewer">Team viewer (read-only)</option>
-                    <option value="admin">Admin (can edit)</option>
-                    <option value="pending">No access</option>
+                    {ROLE_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
                   </select>
                 </li>
               ))}
             </ul>
           ) : (
-            <div className="px-5 py-8 text-center text-sm text-muted">
+            <div className="px-5 py-10 text-center text-sm text-muted">
               <ShieldCheck className="mx-auto mb-2 size-6 text-faint" />
-              No one else has signed up yet. Send them the tracker link.
+              {group === 'waiting' ? 'No one is waiting for approval.' : 'No one here yet. Send the Invite link.'}
             </div>
           )}
         </Card>

@@ -2,7 +2,6 @@ import { ExternalLink, Lightbulb, Pencil, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormModal, type FormSpec } from '../components/RecordForm'
 import { PeriodPicker } from '../components/PeriodPicker'
-import { RoleScope } from '../components/RoleScope'
 import { Badge, Button, Card, Chips, EmptyState, PageHeader, Spinner, Stat } from '../components/ui'
 import { useAuth } from '../context/auth'
 import { useData } from '../context/data'
@@ -78,7 +77,6 @@ export function Growth() {
   return (
     <>
       <PageHeader role={role} title={role.name} subtitle={role.summary} right={<PeriodPicker />} />
-      <RoleScope role={role} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <Stat label="Contributions" value={m.total} delta={mPrev ? m.total - mPrev.total : null} prevLabel={prevLabel} />
@@ -116,7 +114,7 @@ export function Growth() {
       </div>
 
       {rows.length ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((g) => {
             const link = safeUrl(g.link)
             return (

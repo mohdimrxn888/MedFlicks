@@ -1,3 +1,4 @@
+import { Logo } from '../components/Logo'
 import { Copy, Printer } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PeriodPicker } from '../components/PeriodPicker'
@@ -7,7 +8,8 @@ import { usePeriod } from '../context/period'
 import { useToast } from '../context/toast'
 import { dayOf, fmtDate, inRange, relDays } from '../lib/dates'
 import { inr, num, plural } from '../lib/format'
-import { ambassadorMetrics, growthMetrics, nameMap, originalsMetrics } from '../lib/metrics'
+import { countryName } from '../lib/countries'
+import { ambassadorMetrics, growthMetrics, joinedByCountry, nameMap, originalsMetrics, perMemberReels, reelMetrics } from '../lib/metrics'
 import {
   ACTIVITY_KIND,
   AMBASSADOR_STATUS,
@@ -16,6 +18,7 @@ import {
   FEEDBACK_SOURCE,
   GROWTH_CATEGORY,
   GROWTH_STATUS,
+  MEMBER_KIND,
   optLabel,
   SESSION_STATUS,
   UPDATE_KIND,
@@ -35,6 +38,10 @@ export function Report() {
   const am = ambassadorMetrics(db, period)
   const gm = growthMetrics(db, period)
   const om = originalsMetrics(db, period)
+  const rm = reelMetrics(db, period)
+  const countries = joinedByCountry(db, period)
+  const reelsBy = perMemberReels(db, period)
+  const creators = db.ambassadors.filter((a) => reelsBy(a.id).reels > 0).sort((a, b) => reelsBy(b.id).reels - reelsBy(a.id).reels)
 
   const byDate = <T,>(key: keyof T) => (a: T, b: T) => (String(a[key]) < String(b[key]) ? -1 : 1)
   const added = db.ambassadors.filter((a) => inRange(dayOf(a.created_at), period)).sort(byDate('created_at'))
@@ -77,7 +84,7 @@ export function Report() {
       <article className="report rounded-2xl border border-line bg-panel p-6 sm:p-10">
         <header className="border-b border-line pb-6">
           <div className="flex items-center gap-3">
-            <img src="/logo-mark.png" alt="" className="h-8 w-auto" />
+            <Logo alt="" className="h-8 w-auto" />
             <div className="text-xs font-medium tracking-widest text-muted uppercase">MedFlicks · Business development report</div>
           </div>
           <h1 className="mt-4 text-2xl font-semibold text-fg">{period.mode === 'all' ? 'All work to date' : period.label}</h1>
@@ -87,14 +94,20 @@ export function Report() {
         </header>
 
         <section className="print-break grid gap-4 border-b border-line py-6 sm:grid-cols-3">
-          <Summary role="amb" lines={[`${plural(am.added, 'ambassador')} added · ${am.onboarded} onboarded`, `${plural(am.works, 'work')} logged · ${num(am.reach)} students reached`, `${plural(am.salesCount, 'sale')} · ${inr(am.revenue)}`, `${plural(am.updates, 'update')} sent · ${am.feedback} feedback collected`]} />
+          <Summary role="amb" lines={[`${plural(am.added, 'person', 'people')} onboarded${countries.length ? ` from ${plural(countries.length, 'country', 'countries')}` : ''}`, `${plural(rm.byMembers, 'reel')} by influencers · ${num(rm.memberViews)} views`, `${plural(am.works, 'work')} logged · ${num(am.reach)} students reached`, `${plural(am.salesCount, 'sale')} · ${inr(am.revenue)}`, `${plural(am.updates, 'update')} sent · ${am.feedback} feedback collected`]} />
           <Summary role="growth" lines={[plural(gm.total, 'contribution'), `${gm.accepted} accepted or implemented`, plural(gm.creatorFeedback, 'creator feedback review'), gm.acceptanceRate == null ? 'No decisions yet' : `${gm.acceptanceRate}% acceptance rate`]} />
-          <Summary role="orig" lines={[`${plural(om.held, 'session')} held · ${om.planned} planned`, `${plural(om.guests, 'guest')} coordinated`, `${om.views == null ? 'No views recorded' : `${num(om.views)} views`} · ${om.leads} new leads`, om.nextScheduled ? `Next: ${fmtDate(om.nextScheduled.session_date)}` : om.nextDue ? `Next due by ${fmtDate(om.nextDue)}` : '—']} />
+          <Summary role="orig" lines={[`${plural(om.held, 'session')} held · ${om.planned} planned`, `${plural(om.guests, 'guest')} · ${plural(rm.fromSessions, 'reel')} cut`, `${om.views == null ? 'No views recorded' : `${num(om.views)} views`} · ${om.leads} new leads`, om.nextScheduled ? `Next: ${fmtDate(om.nextScheduled.session_date)}` : om.nextDue ? `Next due by ${fmtDate(om.nextDue)}` : '—']} />
         </section>
 
         <RoleSection role="amb">
-          <Block title="Ambassadors added" count={added.length}>
-            <Table head={['Added', 'Name', 'College', 'Year', 'Status']} rows={added.map((a) => [fmtDate(dayOf(a.created_at)), a.full_name, [a.college_name, a.college_city].filter(Boolean).join(', '), a.year_of_study ?? '—', optLabel(AMBASSADOR_STATUS, a.status)])} />
+          <Block title="Ambassadors & influencers onboarded" count={added.length} extra={countries.length ? countries.map(([c, n]) => `${countryName(c)} ${n}`).join(' · ') : undefined}>
+            <Table
+              head={['Joined', 'Name', 'As', 'Country', 'College', 'Year', 'Status']}
+              rows={added.map((a) => [fmtDate(dayOf(a.created_at)), a.full_name, optLabel(MEMBER_KIND, a.kind), countryName(a.country), [a.college_name, a.college_city].filter(Boolean).join(', '), a.year_of_study ?? '—', optLabel(AMBASSADOR_STATUS, a.status)])}
+            />
+          </Block>
+          <Block title="Reels by influencers" count={rm.byMembers} extra={rm.byMembers ? `${num(rm.memberViews)} views` : undefined}>
+            <Table head={['Influencer', 'Country', 'Reels', 'Views']} rows={creators.map((a) => [a.full_name, countryName(a.country), String(reelsBy(a.id).reels), num(reelsBy(a.id).views)])} />
           </Block>
           <Block title="Works done" count={works.length}>
             <Table head={['Date', 'Ambassador', 'Type', 'What was done', 'Reach']} rows={works.map((w) => [fmtDate(w.activity_date), names.get(w.ambassador_id) ?? '—', optLabel(ACTIVITY_KIND, w.kind), w.title, w.students_reached != null ? num(w.students_reached) : '—'])} />
@@ -102,7 +115,7 @@ export function Report() {
           <Block title="Sales" count={sales.length} extra={sales.length ? `Total ${inr(am.revenue)}` : undefined}>
             <Table head={['Date', 'Ambassador', 'Product', 'Qty', 'Amount']} rows={sales.map((s) => [fmtDate(s.sale_date), names.get(s.ambassador_id) ?? '—', s.product ?? '—', String(s.quantity), inr(s.amount)])} />
           </Block>
-          <Block title="Updates sent to ambassadors" count={updates.length}>
+          <Block title="Announcements sent" count={updates.length}>
             <Table head={['Date', 'Type', 'Title', 'Sent to']} rows={updates.map((u) => [fmtDate(u.sent_on), optLabel(UPDATE_KIND, u.kind), u.title, [u.audience, u.recipients != null ? `${u.recipients}` : null].filter(Boolean).join(' · ') || '—'])} />
           </Block>
           <Block title="Feedback collected" count={feedback.length}>
@@ -119,15 +132,17 @@ export function Report() {
         <RoleSection role="orig">
           <Block title="Sessions" count={sessions.length}>
             <Table
-              head={['Date', 'Session', 'Status', 'Approval', 'Guests', 'Views']}
+              head={['Date', 'Session', 'Status', 'Approval', 'Guests', 'Reels', 'Views']}
               rows={sessions.map((s) => {
                 const guests = db.originals_guests.filter((g) => g.session_id === s.id)
+                const reels = db.reels.filter((r) => r.session_id === s.id)
                 return [
                   fmtDate(s.session_date),
                   [s.title, s.subject].filter(Boolean).join(' — '),
                   optLabel(SESSION_STATUS, s.status),
                   optLabel(APPROVAL, s.approval),
                   guests.length ? guests.map((g) => g.name).join(', ') : '—',
+                  reels.length ? String(reels.length) : '—',
                   s.views != null ? num(s.views) : '—',
                 ]
               })}
@@ -181,8 +196,8 @@ function Block({ title, count, extra, children }: { title: string; count: number
 
 function Table({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
-    <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full text-left text-sm">
+    <div className="scrollbar-thin -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <table className="w-full min-w-[34rem] text-left text-[13px] sm:min-w-0 sm:text-sm">
         <thead>
           <tr className="border-b border-line text-xs text-faint">
             {head.map((h) => (
@@ -223,10 +238,13 @@ function summaryText(db: Db, range: Period, ownerName?: string) {
   L.push(`${mode === 'week' ? 'Week' : mode === 'month' ? 'Month' : 'Period'}: ${label}${ownerName ? ` · ${ownerName}` : ''}`)
   L.push('')
   L.push('*College Ambassador Management*')
-  L.push(`• Ambassadors added: ${am.added} (onboarded: ${am.onboarded}) — ${am.active} active, ${am.pipeline} in pipeline`)
+  const rm = reelMetrics(db, range)
+  const countries = joinedByCountry(db, range)
+  L.push(`• Ambassadors & influencers onboarded: ${am.added}${countries.length ? ` (${countries.map(([c, n]) => `${countryName(c)} ${n}`).join(', ')})` : ''} — ${am.active} active in total`)
+  L.push(`• Reels by influencers: ${rm.byMembers} (${num(rm.memberViews)} views, ${rm.creators} creators)`)
   L.push(`• Works logged: ${am.works} (students reached: ${num(am.reach)})`)
   L.push(`• Sales: ${am.salesCount} (${am.units} units, ${inr(am.revenue)})`)
-  L.push(`• Updates sent: ${am.updates} · Feedback collected: ${am.feedback}`)
+  L.push(`• Announcements sent: ${am.updates} · Feedback collected: ${am.feedback}`)
   L.push('')
   L.push('*Content & Growth Support*')
   L.push(`• Contributions: ${gm.total} (accepted/implemented: ${gm.accepted})`)
@@ -234,7 +252,7 @@ function summaryText(db: Db, range: Period, ownerName?: string) {
   if (growth.length > 12) L.push(`  – …and ${growth.length - 12} more`)
   L.push('')
   L.push('*MedFlicks Originals*')
-  L.push(`• Sessions held: ${om.held}`)
+  L.push(`• Sessions held: ${om.held} · Reels cut from sessions: ${rm.fromSessions}`)
   for (const s of sessions) {
     const guests = db.originals_guests.filter((g) => g.session_id === s.id && (g.status === 'confirmed' || g.status === 'appeared'))
     L.push(`  – ${fmtDate(s.session_date)}: ${s.title}${s.subject ? ` (${s.subject})` : ''}${guests.length ? ` — guests: ${guests.map((g) => g.name).join(', ')}` : ''}`)

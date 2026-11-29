@@ -1,11 +1,13 @@
 import { Star } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { friendlyError } from '../lib/backend'
+import { yearsFor } from '../lib/countries'
+import { CountryPicker } from './CountryPicker'
 import type { Opt } from '../lib/options'
 import { Modal } from './Modal'
 import { Button, DeleteButton, cx } from './ui'
 
-export type FieldType = 'text' | 'textarea' | 'select' | 'date' | 'number' | 'tel' | 'email' | 'url' | 'checkbox' | 'rating'
+export type FieldType = 'text' | 'textarea' | 'select' | 'date' | 'number' | 'tel' | 'email' | 'url' | 'checkbox' | 'rating' | 'country' | 'year'
 
 export interface FieldDef {
   name: string
@@ -20,6 +22,15 @@ export interface FieldDef {
   min?: number
   step?: string
   emptyLabel?: string
+  /** for type 'year': the country field whose MBBS length decides the choices (default 'country') */
+  countryField?: string
+}
+
+/** Year-of-study choices for a country, keeping a legacy value so editing never wipes it. */
+export function yearOptions(country: string, current?: string): Opt[] {
+  const list = yearsFor(country)
+  if (current && !list.includes(current)) list.push(current)
+  return list.map((y) => ({ value: y, label: y }))
 }
 
 type Values = Record<string, string | boolean>
@@ -69,7 +80,14 @@ export function RecordForm({
   const [values, setValues] = useState<Values>(() => toValues(fields, initial))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const set = (name: string, v: string | boolean) => setValues((s) => ({ ...s, [name]: v }))
+  const set = (name: string, v: string | boolean) =>
+    setValues((s) => {
+      const next = { ...s, [name]: v }
+      // a new country can have fewer years: clear a year that no longer exists
+      for (const f of fields)
+        if (f.type === 'year' && (f.countryField ?? 'country') === name && !yearsFor(String(v)).includes(String(next[f.name]))) next[f.name] = ''
+      return next
+    })
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -85,7 +103,7 @@ export function RecordForm({
 
   return (
     <form onSubmit={submit}>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-4 px-5 py-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-4 px-4 py-4 sm:grid-cols-2 sm:px-5 sm:py-5">
         {fields.map((f) => {
           const id = `${uid}-${f.name}`
           const type = f.type ?? 'text'
@@ -99,7 +117,7 @@ export function RecordForm({
                 </label>
               ) : (
                 <>
-                  <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-muted">
+                  <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-muted sm:text-xs">
                     {f.label}
                     {f.required && <span className="text-brand-hi"> *</span>}
                   </label>
@@ -114,8 +132,24 @@ export function RecordForm({
                         </option>
                       ))}
                     </select>
+                  ) : type === 'country' ? (
+                    <CountryPicker id={id} value={String(value)} onChange={(c) => set(f.name, c)} required={f.required} />
+                  ) : type === 'year' ? (
+                    (() => {
+                      const country = String(values[f.countryField ?? 'country'] ?? '')
+                      return (
+                        <select id={id} className="field" value={String(value)} required={f.required} disabled={!country} onChange={(e) => set(f.name, e.target.value)}>
+                          <option value="">{country ? '— Select year —' : 'Choose a country first'}</option>
+                          {yearOptions(country, String(value) || undefined).map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      )
+                    })()
                   ) : type === 'rating' ? (
-                    <div className="flex h-[38px] items-center gap-1">
+                    <div className="flex h-11 items-center gap-1.5 sm:h-[38px] sm:gap-1">
                       {[1, 2, 3, 4, 5].map((i) => (
                         <button
                           type="button"
@@ -135,6 +169,10 @@ export function RecordForm({
                         className="field"
                         type={type === 'url' ? 'text' : type}
                         inputMode={type === 'url' ? 'url' : undefined}
+                        autoComplete={f.name === 'full_name' ? 'name' : type === 'email' ? 'email' : type === 'tel' ? 'tel' : 'off'}
+                        autoCapitalize={type === 'email' || type === 'url' || f.name === 'instagram' || f.name === 'referral_code' ? 'none' : undefined}
+                        autoCorrect={type === 'email' || type === 'url' || f.name === 'instagram' ? 'off' : undefined}
+                        enterKeyHint="next"
                         value={String(value)}
                         required={f.required}
                         placeholder={f.placeholder}
@@ -160,7 +198,7 @@ export function RecordForm({
         })}
       </div>
       {error && <p className="mx-5 mb-4 rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-sm text-bad-text">{error}</p>}
-      <div className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-line bg-panel px-5 py-3.5">
+      <div className="pb-safe sticky bottom-0 flex items-center justify-between gap-2 border-t border-line bg-panel px-4 py-3 sm:px-5 sm:py-3.5">
         <div>{onDelete && (
             <DeleteButton
               onConfirm={async () => {
@@ -173,11 +211,11 @@ export function RecordForm({
               }}
             />
           )}</div>
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" onClick={onCancel}>
+        <div className="flex flex-1 justify-end gap-2 sm:flex-none">
+          <Button type="button" variant="ghost" onClick={onCancel} className="max-sm:hidden">
             Cancel
           </Button>
-          <Button type="submit" variant="primary" loading={busy}>
+          <Button type="submit" variant="primary" loading={busy} className="max-sm:flex-1">
             {submitLabel}
           </Button>
         </div>

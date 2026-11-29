@@ -21,12 +21,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={show}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[100] flex flex-col items-center gap-2 px-4 print:hidden" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[100] lg:bottom-4 flex flex-col items-center gap-2 px-4 print:hidden" aria-live="polite">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto flex max-w-md items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-2xl shadow-black/50 ${
-              t.kind === 'error' ? 'border-bad/40 bg-[#2a1214] text-fg' : 'border-line-strong bg-raised text-fg'
+            className={`pointer-events-auto flex max-w-md items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-2xl shadow-black/25 ${
+              t.kind === 'error' ? 'border-bad/40 bg-raised text-fg' : 'border-line-strong bg-raised text-fg'
             }`}
           >
             {t.kind === 'error' ? (

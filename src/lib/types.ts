@@ -1,4 +1,7 @@
-export type Role = 'admin' | 'viewer' | 'pending'
+export type Role = 'admin' | 'viewer' | 'ambassador' | 'pending'
+export type MemberKind = 'ambassador' | 'influencer' | 'both'
+/** what someone picked on the sign-up screen */
+export type SignupAs = MemberKind | 'admin'
 
 export interface Profile {
   id: string
@@ -6,6 +9,7 @@ export interface Profile {
   full_name: string
   title: string
   role: Role
+  requested_role: SignupAs | null
   created_at: string
 }
 
@@ -13,6 +17,11 @@ export type AmbassadorStatus = 'prospect' | 'contacted' | 'onboarding' | 'active
 
 export interface Ambassador {
   id: string
+  /** set when the person created their own account */
+  user_id: string | null
+  kind: MemberKind
+  /** ISO country code of where they study */
+  country: string
   full_name: string
   phone: string | null
   email: string | null
@@ -110,6 +119,7 @@ export interface OriginalsSession {
   topic: string | null
   format: string | null
   clips: string | null
+  meet_link: string | null
   status: 'planning' | 'scheduled' | 'held' | 'published' | 'cancelled'
   approval: 'not_submitted' | 'pending' | 'approved' | 'changes_requested'
   recording_link: string | null
@@ -136,6 +146,30 @@ export interface Guest {
   updated_at: string
 }
 
+export interface Reel {
+  id: string
+  /** influencer / ambassador who posted it (null for reels cut by MedFlicks from a session) */
+  member_id: string | null
+  session_id: string | null
+  posted_on: string
+  title: string
+  url: string | null
+  platform: 'instagram' | 'youtube' | 'other'
+  views: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Message {
+  id: string
+  channel: string
+  author_id: string
+  author_name: string
+  author_role: string
+  body: string
+  created_at: string
+}
+
 export interface TableMap {
   profiles: Profile
   ambassadors: Ambassador
@@ -146,6 +180,7 @@ export interface TableMap {
   growth_contributions: Contribution
   originals_sessions: OriginalsSession
   originals_guests: Guest
+  reels: Reel
 }
 
 export type TableName = keyof TableMap
@@ -162,6 +197,7 @@ export const TABLES: TableName[] = [
   'growth_contributions',
   'originals_sessions',
   'originals_guests',
+  'reels',
 ]
 
 export const emptyDb = (): Db => ({
@@ -174,4 +210,5 @@ export const emptyDb = (): Db => ({
   growth_contributions: [],
   originals_sessions: [],
   originals_guests: [],
+  reels: [],
 })
